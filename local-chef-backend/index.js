@@ -12,7 +12,6 @@ const port = 3001;
 app.use(cors());
 app.use(express.json());
 
-
 const storage = multer.memoryStorage();
 const upload = multer({ storage: storage });
 
@@ -31,13 +30,13 @@ const callOllama = async (model, prompt, imageBase64 = null) => {
     options: {
       temperature: 0.7,
       top_p: 0.9,
-      max_tokens: 1000 // Limit response length for faster generation
+      max_tokens: 1500 // Increased for GPT 20B
     }
   };
 
   try {
     const response = await axios.post('http://localhost:11434/api/chat', requestBody, {
-      timeout: 30000 // 30 second timeout
+      timeout: 60000 // Increased timeout for larger model
     });
     return response.data.message.content;
   } catch (error) {
@@ -60,11 +59,11 @@ app.post('/api/process-image', upload.single('image'), async (req, res) => {
     const imageBuffer = req.file.buffer;
     const base64Image = imageBuffer.toString('base64');
 
-    // Prompt for LLaVA model
-    const prompt = "List all the food items, fruits, vegetables, and ingredients you see in this image. Be concise, just list them separated by commas. If you see packaged food, try to identify the main ingredient.";
+    // Enhanced prompt for GPT 20B
+    const prompt = "Analyze this image and identify all food items, fruits, vegetables, and ingredients you can see. Be detailed and specific. List them separated by commas. If you see packaged food, identify the main ingredients. Also note the quantity or amount if visible.";
 
-    // Call LLaVA model
-    const ingredients = await callOllama('llava', prompt, base64Image);
+    // Call GPT 20B model for better ingredient recognition
+    const ingredients = await callOllama('gpt4o:20b', prompt, base64Image);
 
     res.json({ ingredients });
   } catch (error) {
@@ -81,17 +80,35 @@ app.post('/api/generate-recipe', async (req, res) => {
       return res.status(400).json({ error: 'No ingredients provided' });
     }
 
-    // Optimized prompt for faster generation
-    const prompt = `Create a simple recipe using these ingredients: ${ingredients}
+    // Enhanced prompt for GPT 20B
+    const prompt = `You are an expert chef. Create a detailed, delicious recipe using these ingredients: ${ingredients}
 
-Format:
-Recipe Name: [Dish name]
-Ingredients: [List ingredients + basic staples]
-Instructions: [3-5 simple steps]
-Calories: [per serving]`;
+Please provide:
+Recipe Name: [Creative, appetizing dish name]
+Cuisine Type: [e.g., Italian, Indian, Mexican, etc.]
+Difficulty Level: [Easy/Medium/Hard]
+Prep Time: [X minutes]
+Cook Time: [X minutes]
+Total Time: [X minutes]
+Servings: [X people]
 
-    // Call faster 3B model for recipe generation
-    const recipe = await callOllama('llama3.2:3b', prompt);
+Ingredients:
+[List all ingredients with specific quantities]
+
+Instructions:
+[Detailed step-by-step cooking instructions with cooking tips]
+
+Nutritional Info (per serving):
+Calories: [X]
+Protein: [Xg]
+Carbs: [Xg]
+Fat: [Xg]
+
+Chef's Tips:
+[Additional cooking advice or variations]`;
+
+    // Call GPT 20B model for superior recipe generation
+    const recipe = await callOllama('gpt4o:20b', prompt);
 
     res.json({ recipe });
   } catch (error) {
@@ -101,4 +118,5 @@ Calories: [per serving]`;
 
 app.listen(port, () => {
   console.log(`Backend server running on http://localhost:${port}`);
+  console.log(`Using GPT 20B model for enhanced AI capabilities`);
 });
